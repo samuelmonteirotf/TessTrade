@@ -1,6 +1,6 @@
 # TessTrade
 
-**Status:** Corporate (TessTrade-Corp)
+**Status:** Corporate (TessTrade-Corp) | **Live Platform:** [tesstrade.com](https://tesstrade.com)
 **Role:** Full-Stack & Architecture Engineer
 *Source code withheld under corporate security policies.*
 
