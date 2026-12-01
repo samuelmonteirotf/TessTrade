@@ -1,58 +1,49 @@
 # TessTrade
 
-**Status:** Corporate (TessTrade-Corp) | **Live Platform:** [tesstrade.com](https://tesstrade.com)
-**Role:** Full-Stack & Architecture Engineer
-*Source code withheld under corporate security policies.*
+**Live:** [tesstrade.com](https://tesstrade.com) · **Role:** CTO & co-founder · Source code is private.
 
-TessTrade is an algorithmic trading platform that combines social network features with a quantitative development environment and backtesting engine.
+TessTrade is a trading analysis platform: charting, strategy scripting, backtesting, parameter optimization and Monte Carlo simulation, with order execution through MetaTrader 5.
 
-## Core Architecture & Metrics
+## Architecture
 
-* The backtesting engine and simulation workers are built in Rust to handle concurrent Monte Carlo simulations and high-throughput tick data processing.
-* Indicator pipelines (Adaptive Oscillators, Session Probability Grids) are written in Python and executed in sandboxed environments, passing results to the Rust engine via FFI/RPC.
-* The web interface is a modular workspace built with React, Vite, and Tailwind. It integrates Monaco Editor for script authoring and Three.js for hardware-accelerated data visualization.
-* Authentication and session management are handled by Clerk, while TimescaleDB (PostgreSQL) manages structured time-series storage. Client state is controlled via Zustand and TanStack Query.
+- **Rust backend (Cargo workspace, Axum, Tokio):** API server, WebSocket gateway and dedicated workers for backtesting, optimization and Monte Carlo, coordinated through a Redis queue.
+- **Strategy execution:** user strategies written in Python run inside the Rust engine through PyO3, with parity tests against the reference kernel.
+- **Market data:** ingestion from B3 (brapi), Binance and broker feeds into TimescaleDB.
+- **MetaTrader 5 bridge:** FastAPI service plus an RPC layer that runs MetaTrader 5 under Wine, and an Expert Advisor that executes orders on the user's own terminal.
+- **Web app:** React, TypeScript and Vite, with Monaco Editor for scripting, Three.js visualizations, Zustand and TanStack Query. Installable as a PWA.
+- **Infrastructure:** Docker Compose on a Linux VPS, Nginx, Cloudflare Workers for edge SEO rendering, deploys from GitHub.
 
-## System Topology
+## Topology
 
 ```mermaid
 graph TD
-    Client([Trader Workspace: React / Vite / Zustand])
-    Editor[IDE & Charts: Monaco / Three.js / D3]
-    Proxy[API Gateway: Traefik]
-    RustAPI[Core API: Rust / Axum]
-    PyWorker[Sandbox: Python]
-    Auth([Clerk Auth])
+    Web([Web app: React / Vite / Monaco])
+    Edge[Cloudflare + Nginx]
+    API[API server: Rust / Axum]
+    WS[WebSocket gateway: Rust]
+    Queue[(Redis queue)]
+    Workers[Workers: backtest / optimization / Monte Carlo]
+    Py[Python strategies via PyO3]
     DB[(TimescaleDB)]
-    Redis[(Redis PubSub)]
-    
-    Client --> Editor
-    Client -->|HTTPS / WSS| Proxy
-    Proxy --> RustAPI
-    RustAPI -->|Compute| Redis
-    RustAPI -->|RPC| PyWorker
-    RustAPI -->|Reads/Writes| DB
-    Client -->|Authentication| Auth
+    Bridge[MT5 bridge: FastAPI + Wine RPC]
+    EA([Expert Advisor on user's MT5])
+
+    Web -->|HTTPS / WSS| Edge
+    Edge --> API
+    Edge --> WS
+    API --> Queue
+    Queue --> Workers
+    Workers --> Py
+    API --> DB
+    Workers --> DB
+    API --> Bridge
+    Bridge --> EA
 ```
 
-## Technology Stack
+## Stack
 
-* **Frontend:** React 18, TypeScript, Vite, Tailwind
-* **Visuals:** Shadcn UI, Three.js, Recharts, D3
-* **State Management:** Zustand, TanStack Query
-* **Backend:** Rust (Cargo, Axum)
-* **Quantitative Scripts:** Python
-* **Identity:** Clerk
-* **Database:** TimescaleDB (PostgreSQL)
-* **Infrastructure:** Docker, Turborepo, Makefile
-
-## Technical Implementations
-
-**In-Browser Algorithmic Development**
-Users author custom indicator scripts in the browser via Monaco Editor. The payload is sent to a sandboxed Python worker that validates the logic and streams output back to the Rust execution engine for simulation.
-
-**Concurrency in Simulations**
-Running parallel algorithmic simulations required migrating the execution layer to Rust. The multithreaded architecture processes historical datasets across multiple cores, avoiding the single-thread limitations of Node.js or Python global interpreter locks.
-
-**Client State Optimization**
-The frontend utilizes a resizable grid layout for charts, editors, and order books. Zustand is implemented alongside atomic component design to prevent cascaded React re-renders during high-frequency data ticks, maintaining 60fps rendering performance.
+- **Backend:** Rust, Axum, Tokio, SQLx, PyO3
+- **Data:** TimescaleDB (PostgreSQL), Redis
+- **Frontend:** React, TypeScript, Vite, Monaco Editor, Three.js, Zustand, TanStack Query
+- **Integrations:** MetaTrader 5, brapi (B3), Binance
+- **Infrastructure:** Docker, Nginx, Cloudflare, Linux
